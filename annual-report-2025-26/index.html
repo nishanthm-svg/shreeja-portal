@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shreeja Annual Report 2025–26 · Flip Book</title>
+<style>
+  :root { --navy:#0B3F82; --sky:#8FD0F5; --cream:#FFF8EC; --sun:#F5B82E; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color:#fff; overflow:hidden;
+    background: radial-gradient(ellipse at 50% 30%, #1d5fa8 0%, #0B3F82 55%, #062a5a 100%); }
+  header { height:56px; display:flex; align-items:center; justify-content:space-between; padding:0 20px; }
+  header h1 { font-family: Georgia, "Times New Roman", serif; font-size:18px; font-weight:700; letter-spacing:.3px; }
+  header h1 span { color:var(--sun); font-style:italic; font-weight:400; margin-left:8px; font-size:15px; }
+  .tools { display:flex; gap:8px; align-items:center; }
+  .btn { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:#fff; border-radius:20px;
+    padding:7px 14px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-flex; gap:6px; align-items:center; }
+  .btn:hover { background:rgba(255,255,255,.22); }
+  .btn.primary { background:var(--sun); color:#0B3F82; border-color:var(--sun); font-weight:700; }
+  #stage { position:absolute; top:62px; bottom:64px; left:0; right:0; display:flex; align-items:center; justify-content:center; perspective:2600px; }
+  #book { position:relative; }
+  .half { position:absolute; top:0; height:100%; background:var(--cream); overflow:hidden; }
+  .half img, .face img { width:100%; height:100%; display:block; object-fit:cover; user-select:none; -webkit-user-drag:none; }
+  #L { left:0; box-shadow: -6px 10px 30px rgba(0,0,0,.35); }
+  #R { right:0; box-shadow: 6px 10px 30px rgba(0,0,0,.35); }
+  #L::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(0,0,0,0) 85%, rgba(0,0,0,.18) 100%); pointer-events:none; }
+  #R::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(0,0,0,.18) 0%, rgba(0,0,0,0) 15%); pointer-events:none; }
+  .empty { background:transparent !important; box-shadow:none !important; }
+  .empty::after { display:none; }
+  #leaf { position:absolute; top:0; height:100%; transform-style:preserve-3d; display:none; z-index:5; }
+  .face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:var(--cream); overflow:hidden; }
+  .face.back { transform: rotateY(180deg); }
+  .face .shade { position:absolute; inset:0; pointer-events:none; opacity:0; }
+  .nav { position:absolute; top:50%; transform:translateY(-50%); width:46px; height:46px; border-radius:50%; border:none;
+    background:rgba(255,255,255,.15); color:#fff; font-size:22px; cursor:pointer; z-index:10; }
+  .nav:hover { background:rgba(255,255,255,.3); }
+  .nav:disabled { opacity:.25; cursor:default; }
+  #prev { left:14px; } #next { right:14px; }
+  footer { position:absolute; bottom:0; left:0; right:0; height:64px; display:flex; align-items:center; justify-content:center; gap:14px; padding:0 20px; }
+  #slider { width:min(520px, 50vw); accent-color: var(--sun); }
+  #count { font-size:13px; min-width:110px; text-align:center; opacity:.9; }
+  .hint { position:absolute; top:40px; width:100%; text-align:center; font-size:12px; opacity:.55; pointer-events:none; }
+  @media (max-width: 700px) {
+    header h1 span { display:none; } header h1 { font-size:15px; }
+    .btn.hide-sm { display:none; } .nav { width:38px; height:38px; font-size:18px; }
+    #prev { left:4px; } #next { right:4px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shreeja Annual Report 2025–26 <span>Roots · Rise · Renew</span></h1>
+  <div class="tools">
+    <button class="btn hide-sm" id="fs" title="Full screen">⛶ Full screen</button>
+    <a class="btn primary" id="pdfa" href="SMMPCL_Annual_Report_2025-26.pdf" download>⬇ PDF</a>
+  </div>
+</header>
+<div id="stage">
+  <button class="nav" id="prev" aria-label="Previous page">‹</button>
+  <div id="book">
+    <div class="half" id="L"><img alt=""></div>
+    <div class="half" id="R"><img alt=""></div>
+    <div id="leaf"><div class="face front"><img alt=""><div class="shade"></div></div><div class="face back"><img alt=""><div class="shade"></div></div></div>
+  </div>
+  <button class="nav" id="next" aria-label="Next page">›</button>
+</div>
+<div class="hint" id="hint">Click a page, use the arrow keys or swipe to turn</div>
+<footer>
+  <input type="range" id="slider" min="1" max="92" value="1" aria-label="Go to page">
+  <div id="count"></div>
+</footer>
+<script>
+const N = 92, src = i => `p/${String(i).padStart(3,'0')}.jpg`, AR = 1123/794;
+const book = document.getElementById('book'), L = document.getElementById('L'), R = document.getElementById('R');
+const leaf = document.getElementById('leaf'), front = leaf.querySelector('.front'), back = leaf.querySelector('.back');
+let single = false, pos = 1, busy = false; // pos: page shown (single) or right-hand page of spread
+const cache = {};
+function pre(i){ if(i>=1 && i<=N && !cache[i]){ const im=new Image(); im.src=src(i); cache[i]=im; } }
+// spreads: [0,1],[2,3],...,[92,93]
+function spreadOf(p){ return Math.floor(p/2); }
+function pages(s){ return [2*s, 2*s+1]; }
+function setImg(el, p){ const img=el.querySelector('img'); if(p>=1&&p<=N){ el.classList.remove('empty'); img.style.visibility='visible'; img.src=src(p); img.alt='Page '+p; } else { el.classList.add('empty'); img.style.visibility='hidden'; img.removeAttribute('src'); } }
+function layout(){
+  const st=document.getElementById('stage').getBoundingClientRect();
+  single = st.width < 700;
+  const maxH = st.height - 24, maxW = st.width - (single?90:130);
+  let ph = maxH, pw = ph/AR;
+  const cols = single?1:2;
+  if (pw*cols > maxW){ pw = maxW/cols; ph = pw*AR; }
+  book.style.width = (pw*cols)+'px'; book.style.height = ph+'px';
+  [L,R].forEach(h=>h.style.width = pw+'px'); leaf.style.width = pw+'px';
+  L.style.display = single?'none':'block';
+  if(single){ R.style.left='0'; R.style.right='auto'; } else { R.style.left='auto'; R.style.right='0'; }
+  render();
+}
+let cur = 0; // spread index (double) or page (single)
+function render(){
+  if(single){ setImg(R, cur); }
+  else { const [a,b]=pages(cur); setImg(L,a); setImg(R,b); }
+  const shown = single? `Page ${cur} of ${N}` : (()=>{const [a,b]=pages(cur); const v=[a,b].filter(x=>x>=1&&x<=N); return (v.length>1?`Pages ${v[0]}–${v[1]}`:`Page ${v[0]}`)+` of ${N}`;})();
+  document.getElementById('count').textContent = shown;
+  const p = single?cur:Math.max(1,Math.min(N,2*cur));
+  document.getElementById('slider').value = p;
+  document.getElementById('prev').disabled = single? cur<=1 : cur<=0;
+  document.getElementById('next').disabled = single? cur>=N : cur>=spreadOf(N);
+  for(let k=-3;k<=4;k++) pre((single?cur:2*cur)+k);
+  try{ history.replaceState(null,'','#p'+p); }catch(e){}
+}
+function animate(el, from, to, ms, done){
+  const t0=performance.now(), shades=leaf.querySelectorAll('.shade');
+  function f(t){ let k=Math.min(1,(t-t0)/ms); const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2; const a=from+(to-from)*e;
+    el.style.transform=`rotateY(${a}deg)`; const s=Math.sin(Math.abs(a)*Math.PI/180)*.35;
+    shades.forEach(x=>{x.style.opacity=s; x.style.background='linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0))';});
+    if(k<1) requestAnimationFrame(f); else done(); }
+  requestAnimationFrame(f);
+}
+function go(dir){
+  if(busy) return;
+  if(single){
+    const n=cur+dir; if(n<1||n>N) return; busy=true;
+    const pw=parseFloat(R.style.width);
+    leaf.style.display='block'; leaf.style.left='0';
+    if(dir>0){ setImg(front,cur); setImg(back,n); leaf.style.transformOrigin='left center'; setImg(R,n);
+      animate(leaf,0,-180,650,()=>{leaf.style.display='none';cur=n;render();busy=false;}); }
+    else { setImg(front,n); setImg(back,cur); leaf.style.transformOrigin='left center'; leaf.style.transform='rotateY(-180deg)';
+      animate(leaf,-180,0,650,()=>{leaf.style.display='none';cur=n;render();busy=false;}); }
+    return;
+  }
+  const n=cur+dir; if(n<0||n>spreadOf(N)) return; busy=true;
+  const [a,b]=pages(cur), [na,nb]=pages(n);
+  leaf.style.display='block';
+  if(dir>0){ setImg(R,nb); setImg(front,b); setImg(back,na); leaf.style.left='50%'; leaf.style.transformOrigin='left center';
+    leaf.style.transform='rotateY(0deg)';
+    animate(leaf,0,-180,800,()=>{ leaf.style.display='none'; cur=n; render(); busy=false; }); }
+  else { setImg(L,na); setImg(front,a); setImg(back,nb); leaf.style.left='0'; leaf.style.transformOrigin='right center';
+    leaf.style.transform='rotateY(0deg)';
+    animate(leaf,0,180,800,()=>{ leaf.style.display='none'; cur=n; render(); busy=false; }); }
+}
+function jump(p){ p=Math.max(1,Math.min(N,p)); cur = single? p : spreadOf(p); render(); }
+document.getElementById('next').onclick=()=>go(1);
+document.getElementById('prev').onclick=()=>go(-1);
+L.onclick=()=>go(-1); R.onclick=()=>single?go(1):go(1);
+document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' ') {e.preventDefault();go(1);} if(e.key==='ArrowLeft'||e.key==='PageUp') go(-1); if(e.key==='Home') jump(1); if(e.key==='End') jump(N); });
+document.getElementById('slider').oninput=e=>jump(+e.target.value);
+let tx=null; book.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;},{passive:true});
+book.addEventListener('touchend',e=>{ if(tx===null) return; const d=e.changedTouches[0].clientX-tx; if(Math.abs(d)>40) go(d<0?1:-1); tx=null; });
+document.getElementById('fs').onclick=()=>{ try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch(e){} };
+setTimeout(()=>{ document.getElementById('hint').style.display='none'; }, 6000);
+let wasSingle=null;
+function onResize(){ const p = (wasSingle===null)?(parseInt((location.hash.match(/p(\d+)/)||[])[1])||1):(wasSingle?cur:Math.max(1,2*cur));
+  layout(); cur = single? Math.max(1,p) : spreadOf(p); wasSingle=single; render(); }
+window.addEventListener('resize', onResize); onResize();
+</script>
+</body>
+</html>
